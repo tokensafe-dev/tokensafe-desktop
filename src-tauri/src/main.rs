@@ -30,6 +30,7 @@ struct Shell {
 
 fn main() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![install_cli])
         .setup(|app| {
             let handle = app.handle().clone();
             let Some(listener) = single::acquire() else {
@@ -266,10 +267,31 @@ fn install_engine(app: &AppHandle, engine: engine::Engine) {
 fn show_boot_error(app: &AppHandle, message: &str) {
     if let Some(window) = app.get_webview_window(MAIN) {
         let literal = serde_json::to_string(message).unwrap_or_else(|_| "\"\"".to_string());
-        let _ = window.eval(&format!("window.__tsError && window.__tsError({literal});"));
+        // The splash can offer to install the CLI, but only for that one reason.
+        let hook = if message.contains("CLI was not found") {
+            "__tsMissingCli"
+        } else {
+            "__tsError"
+        };
+        let _ = window.eval(&format!("window.{hook} && window.{hook}({literal});"));
         let _ = window.show();
         let _ = window.set_focus();
     }
+}
+
+/// The splash's install button. Only the bundled page can reach this: the
+/// capability is scoped to the local origin, and the panel is a remote URL.
+#[tauri::command]
+async fn install_cli(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(engine::install_cli)
+        .await
+        .map_err(|error| error.to_string())??;
+    let handle = app.clone();
+    thread::spawn(move || match engine::ensure() {
+        Ok(engine) => install_engine(&handle, engine),
+        Err(message) => show_boot_error(&handle, &message),
+    });
+    Ok("installed".to_string())
 }
 
 fn shutdown_engine(app: &AppHandle) {

@@ -88,8 +88,12 @@ The shell looks for `tokensafe` in, in order:
 3. the user's login shell (`$SHELL -lic 'command -v tokensafe'`) — a GUI app on
    macOS inherits almost no `PATH`
 
-Without the CLI the window explains what to install; the app does not bundle
-Python or the engine.
+Without the CLI the window says so and offers **Install TokenSafe CLI**, which
+runs `npm i -g tokensafe` and then reuses the normal boot path. Nothing is
+installed on its own: the first launch of a GUI app is the wrong place for a
+silent package install, and a failed install shows npm's own last lines.
+The IPC capability behind that button is scoped to the bundled splash — the
+panel is loaded from `http://127.0.0.1:<port>` and gets no IPC at all.
 
 ## Build
 

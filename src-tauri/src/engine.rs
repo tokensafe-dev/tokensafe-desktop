@@ -218,19 +218,10 @@ fn wait_for_panel(child: &mut Child) -> Result<String, String> {
     ))
 }
 
-pub fn find_cli() -> Option<PathBuf> {
-    if let Some(explicit) = std::env::var_os("TOKENSAFE_CLI") {
-        let path = PathBuf::from(explicit);
-        if path.is_file() {
-            return Some(path);
-        }
-    }
+/// Directories a node-managed CLI can live in. No login shell: sourcing the
+/// user's rc files is slower and can touch protected folders.
+fn bin_dirs() -> Vec<PathBuf> {
     let home = util::home_dir();
-    let names: &[&str] = if cfg!(windows) {
-        &["tokensafe.cmd", "tokensafe.exe", "tokensafe"]
-    } else {
-        &["tokensafe"]
-    };
     let mut dirs = vec![
         // `~/.tokensafe/current` is the engine's own record of the installed
         // package (npm and install.sh both point it at the checkout).
@@ -246,9 +237,7 @@ pub fn find_cli() -> Option<PathBuf> {
         dirs.push(PathBuf::from(appdata).join("npm"));
     }
     // nvm/volta/asdf keep node CLIs in versioned or shim directories that no
-    // fixed PATH covers. Scanning them is cheaper and quieter than running the
-    // user's login shell, which sources rc files and can touch protected folders.
-    let home = util::home_dir();
+    // fixed PATH covers.
     if let Ok(entries) = fs::read_dir(home.join(".nvm").join("versions").join("node")) {
         for entry in entries.flatten() {
             dirs.push(entry.path().join("bin"));
@@ -256,7 +245,22 @@ pub fn find_cli() -> Option<PathBuf> {
     }
     dirs.push(home.join(".volta").join("bin"));
     dirs.push(home.join(".asdf").join("shims"));
-    for dir in &dirs {
+    dirs
+}
+
+pub fn find_cli() -> Option<PathBuf> {
+    if let Some(explicit) = std::env::var_os("TOKENSAFE_CLI") {
+        let path = PathBuf::from(explicit);
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    let names: &[&str] = if cfg!(windows) {
+        &["tokensafe.cmd", "tokensafe.exe", "tokensafe"]
+    } else {
+        &["tokensafe"]
+    };
+    for dir in bin_dirs() {
         for name in names {
             let candidate = dir.join(name);
             if candidate.is_file() {
@@ -265,6 +269,55 @@ pub fn find_cli() -> Option<PathBuf> {
         }
     }
     None
+}
+
+pub fn find_npm() -> Option<PathBuf> {
+    let names: &[&str] = if cfg!(windows) {
+        &["npm.cmd", "npm.exe", "npm"]
+    } else {
+        &["npm"]
+    };
+    for dir in bin_dirs() {
+        for name in names {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+/// Install the engine the way the user would: `npm i -g tokensafe`.
+/// Runs only from the splash button, never on its own.
+pub fn install_cli() -> Result<(), String> {
+    let npm = find_npm().ok_or_else(|| {
+        "npm was not found on this machine. Install Node.js, or run `npm i -g tokensafe` yourself."
+            .to_string()
+    })?;
+    let mut command = spawnable(&npm);
+    let output = command
+        .args(["install", "-g", "tokensafe"])
+        .current_dir(util::home_dir())
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| format!("could not run `{}`: {error}", npm.display()))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    util::notify("install", &text);
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(last_lines(&text, 4))
+}
+
+fn last_lines(text: &str, count: usize) -> String {
+    let lines: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
+    let start = lines.len().saturating_sub(count);
+    lines[start..].join("\n")
 }
 
 fn terminate(child: &mut Child) {

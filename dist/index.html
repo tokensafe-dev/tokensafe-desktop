@@ -53,6 +53,18 @@
     user-select: text;
   }
   .hint { display: none; margin-top: 16px; font-size: 13px; }
+  button {
+    margin-top: 20px;
+    padding: 10px 16px;
+    border: 1px solid #2a2f3a;
+    border-radius: 9px;
+    background: var(--accent);
+    color: #14161b;
+    font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    cursor: pointer;
+  }
+  button[disabled] { opacity: .55; cursor: default; }
+  body.missing .hint code { display: none; }
   body.error .spinner { display: none; }
   body.error h1 { color: var(--danger); }
   body.error .hint { display: block; }
@@ -64,6 +76,7 @@
   <div class="spinner" aria-hidden="true"></div>
   <h1 id="title">Starting TokenSafe</h1>
   <p id="status">Waking the local engine…</p>
+  <button id="install" hidden>Install TokenSafe CLI</button>
   <p class="hint" id="hint">
     The panel never leaves your machine. Once the CLI answers, this window switches to it.<br>
     <code>npm i -g tokensafe</code>
@@ -74,6 +87,32 @@
     document.body.classList.add("error");
     document.getElementById("title").textContent = "TokenSafe could not start";
     document.getElementById("status").textContent = message;
+  };
+
+  // The CLI is missing: offer to install it. Nothing is installed silently.
+  window.__tsMissingCli = function (message) {
+    document.body.classList.add("error", "missing");
+    document.getElementById("title").textContent = "TokenSafe is not installed";
+    document.getElementById("status").textContent = message;
+    var button = document.getElementById("install");
+    button.hidden = false;
+    button.addEventListener("click", async function () {
+      button.disabled = true;
+      button.textContent = "Installing…";
+      document.getElementById("status").textContent = "Running npm i -g tokensafe";
+      try {
+        if (!window.__TAURI__ || !window.__TAURI__.core) {
+          throw new Error("This build has no install bridge; run npm i -g tokensafe manually.");
+        }
+        await window.__TAURI__.core.invoke("install_cli");
+        button.textContent = "Installed";
+        document.getElementById("status").textContent = "Installed. Starting the panel…";
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = "Try again";
+        document.getElementById("status").textContent = String(error && error.message ? error.message : error);
+      }
+    });
   };
 </script>
 </body>
