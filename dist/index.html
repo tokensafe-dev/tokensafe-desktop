@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TokenSafe</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #08090c;
+    --fg: #f2f5f8;
+    --muted: #8b94a3;
+    --accent: #f5c451;
+    --danger: #ff6b6b;
+    --line: #1d2129;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    place-items: center;
+    background: radial-gradient(1200px 700px at 50% -10%, #12151c 0%, var(--bg) 60%);
+    color: var(--fg);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  main { width: min(460px, 84vw); text-align: center; }
+  .mark {
+    width: 72px; height: 72px; margin: 0 auto 22px;
+    display: block;
+    border-radius: 16px;
+  }
+  h1 { margin: 0 0 10px; font-size: 17px; font-weight: 600; letter-spacing: .01em; }
+  p { margin: 0; color: var(--muted); }
+  .spinner {
+    width: 15px; height: 15px; margin: 0 auto 14px;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  code {
+    display: inline-block;
+    margin-top: 18px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #0c0f14;
+    color: var(--fg);
+    font: 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    user-select: text;
+  }
+  .hint { display: none; margin-top: 16px; font-size: 13px; }
+  body.error .spinner { display: none; }
+  body.error h1 { color: var(--danger); }
+  body.error .hint { display: block; }
+</style>
+</head>
+<body>
+<main>
+  <img class="mark" src="logo.png" alt="TokenSafe" width="72" height="72">
+  <div class="spinner" aria-hidden="true"></div>
+  <h1 id="title">Starting TokenSafe</h1>
+  <p id="status">Waking the local engine…</p>
+  <p class="hint" id="hint">
+    The panel never leaves your machine. Once the CLI answers, this window switches to it.<br>
+    <code>npm i -g tokensafe</code>
+  </p>
+</main>
+<script>
+  window.__tsError = function (message) {
+    document.body.classList.add("error");
+    document.getElementById("title").textContent = "TokenSafe could not start";
+    document.getElementById("status").textContent = message;
+  };
+</script>
+</body>
+</html>

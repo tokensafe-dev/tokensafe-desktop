@@ -1,0 +1,23 @@
+[package]
+name = "tokensafe-desktop"
+version = "0.1.0"
+description = "TokenSafe control panel as a desktop app: tray icon, native window, login start"
+edition = "2021"
+rust-version = "1.77"
+license = "Apache-2.0"
+repository = "https://github.com/tokensafe-dev/tokensafe-desktop"
+authors = ["TokenSafe"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
